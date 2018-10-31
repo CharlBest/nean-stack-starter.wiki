@@ -40,7 +40,7 @@ sudo apt upgrade
 Packages repo site: https://packages.ubuntu.com/
 
 ```sh
-sudo apt install xfce4 xfce4-goodies tightvncserver nano
+sudo apt install xfce4 xfce4-goodies tightvncserver nano chromium-browser
 ```
 #### Breakdown:
 * install: all the following packages needs to be intalled
@@ -48,6 +48,7 @@ sudo apt install xfce4 xfce4-goodies tightvncserver nano
 * xfce4-goodies: enhancements for the Xfce4 Desktop Environment (clipboard, terminal, etc.)
 * tightvncserver: virtual network computing server software
 * text editor
+* chromium browser
 
 TODO: autocopysel (clipboard copy paste library)
 
@@ -95,63 +96,6 @@ vncserver -geometry 1280x720 -depth 24
 Putty setup: https://www.snel.com/support/install-vnc-ubuntu-16-04/ OR https://www.smarthomebeginner.com/setup-vnc-server-on-ubuntu-linux/
 2) Download and install RealVNC from https://www.realvnc.com/en/connect/download/vnc/windows/
 
-### Autostart VNC Server using SystemD Service
-
-1) Create service file
-```sh
-nano /etc/systemd/system/vncserver@.service
-```
-
-2) Edit
-```sh
-[Unit]
-Description=Start TightVNC server at startup
-After=syslog.target network.target
-
-[Service]
-Type=forking
-User=USER
-Group=USER
-WorkingDirectory=/home/USER
-
-PIDFile=/home/USER/.vnc/%H:%i.pid
-ExecStartPre=-/usr/bin/vncserver -kill :%i > /dev/null 2>&1
-ExecStart=/usr/bin/vncserver -depth 24 -geometry 1280x720 :%i
-ExecStop=/usr/bin/vncserver -kill :%i
-
-[Install]
-WantedBy=multi-user.target
-```
-
-3) Replace USER with your username
-
-4) Press Ctrl+X, Y, and finally Enter to save and exit nano editor
-
-5) Reload services
-```sh
-sudo systemctl daemon-reload
-```
-
-6) Start VNC Server as service
-```sh
-sudo systemctl enable vncserver@1.service
-```
-
-7) Start
-```sh
-sudo systemctl start vncserver@1.service
-```
-
-8) Check status
-```sh
-sudo systemctl status vncserver@1
-```
-
-9) Stop if needed
-```sh
-sudo systemctl stop vncserver@1.service
-```
-
 ### Install apps
 
 1) VS Code
@@ -168,6 +112,15 @@ Source: https://medium.com/@panzelva/deploying-express-js-website-to-vps-with-ng
 Source: https://www.digitalocean.com/community/tutorials/how-to-install-nginx-on-ubuntu-18-04
 Repo: https://github.com/FranciscoKnebel/nginx-reverseproxy
 Source: https://www.digitalocean.com/community/questions/two-different-node-apps-with-two-different-domains-in-one-droplet
+
+1) Install
+```sh
+sudo apt install nginx
+```
+2) Test
+```sh
+sudo nginx -v
+```
 
 Example: https://serverfault.com/questions/898108/nginx-node-api-in-subfolder-and-static-files-on
 ```text
@@ -233,6 +186,62 @@ Source: https://www.digitalocean.com/community/tutorials/how-to-set-up-nginx-wit
 
 Source: https://www.digitalocean.com/community/tutorials/how-to-set-up-a-node-js-application-for-production-on-ubuntu-18-04
 Extra: https://medium.com/the-node-js-collection/switching-from-cluster-module-to-pm2-rabbitmq-in-node-js-d0cce5eb96f4
+
+Install NVM (Node version manager: https://github.com/creationix/nvm)
+```sh
+curl -o- https://raw.githubusercontent.com/creationix/nvm/v0.33.11/install.sh | bash
+```
+
+Test NVM
+```sh
+nvm --version
+```
+
+List Node versions
+```sh
+nvm ls-remote
+```
+
+Install Node
+```sh
+nvm install v10.13.0
+```
+
+Test Node
+```sh
+node --version
+```
+
+Notes:
+* check how to run multiple versions of Node and test on newer ones
+
+## Setup PM2
+
+Install PM2
+```sh
+npm install pm2 -g
+```
+
+Test PM2
+```sh
+pm2 -v
+```
+
+### Auto start at boot
+
+1) Generate script to run
+```sh
+pm2 startup
+```
+2) Copy paste command to setup
+3) Run node apps
+```sh
+pm2 start server.js
+```
+4) Take snapshot of what processes should start on startup
+```sh
+pm2 save
+```
 
 ### Setup DEV environment
 
