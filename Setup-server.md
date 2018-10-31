@@ -58,7 +58,7 @@ TODO: autocopysel (clipboard copy paste library)
 vncserver
 ```
 
-2) Enter 8 character password and set view-only password to NO
+2) Enter password and set view-only password to NO
 
 3) 1 represents the number of vnc server running
 ```sh
@@ -169,15 +169,23 @@ Source: https://www.digitalocean.com/community/tutorials/how-to-install-nginx-on
 Repo: https://github.com/FranciscoKnebel/nginx-reverseproxy
 Source: https://www.digitalocean.com/community/questions/two-different-node-apps-with-two-different-domains-in-one-droplet
 
+Example: https://serverfault.com/questions/898108/nginx-node-api-in-subfolder-and-static-files-on
 ```text
 server {
     listen 80;
-    server_name domain01.com www.domain01.com;
-    root /home/www/project_root;
+    server_name nean.io www.nean.io;
+    index index.html;
+    root /var/www/nean.io;
 
+    # Static files (example: https://medium.com/@anasecn/how-to-serve-an-angular-app-with-node-js-api-on-a-nginx-server-ca59de51850)
     location / {
-        # Forward to this address
-        proxy_pass http://127.0.0.1:3626;
+        # First attempt to serve request as file, then as directory, then fall back to displaying the index.html
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /api/ {
+        # Forward to this address (TODO: check trailing forward slash)
+        proxy_pass http://localhost:3000;
 
         # TODO: setup http2
     	proxy_http_version 1.1;
@@ -194,13 +202,15 @@ server {
         # HTTP or HTTPS?
         proxy_set_header X-Forwarded-Proto $scheme;
 
+        # CORS https://www.digitalocean.com/community/questions/allow-cors-origin-for-node-angular-api-on-nginx
+
 
     	# proxy_set_header X-NginX-Proxy true;
     	proxy_set_header Upgrade $http_upgrade;
     	proxy_set_header Connection "upgrade";
-    	proxy_max_temp_file_size 0;
-    	proxy_redirect off;
-    	proxy_read_timeout 240s;
+    	# proxy_max_temp_file_size 0;
+    	# proxy_redirect off;
+    	# proxy_read_timeout 240s;
         # TODO: proxy_cache_bypass $http_upgrade;
     }
 }
