@@ -5,10 +5,10 @@ Source: https://www.digitalocean.com/community/tutorials/initial-server-setup-wi
 1) Google Cloud Platfrom
 2) Compute Engine
 3) VM Instance - Create instance
-3.1) Machine type - micro (1 shared vCPU)
-3.2) Ubuntu 18.04 LTS Minimal - 20GB SSD
-3.3) Allow HTTPS traffic
-3.4) Delete prevention
+    1) Machine type - micro (1 shared vCPU)
+    2) Ubuntu 18.04 LTS Minimal - 20GB SSD
+    3) Allow HTTPS traffic
+    4) Delete prevention
 
 ## Setup domain name
 
@@ -40,7 +40,7 @@ sudo apt upgrade
 Packages repo site: https://packages.ubuntu.com/
 
 ```sh
-sudo apt install xfce4 xfce4-goodies tightvncserver nano chromium-browser
+sudo apt install xfce4 xfce4-goodies tightvncserver nano firefox
 ```
 #### Breakdown:
 * install: all the following packages needs to be intalled
@@ -48,7 +48,7 @@ sudo apt install xfce4 xfce4-goodies tightvncserver nano chromium-browser
 * xfce4-goodies: enhancements for the Xfce4 Desktop Environment (clipboard, terminal, etc.)
 * tightvncserver: virtual network computing server software
 * text editor
-* chromium browser
+* firefox browser
 
 TODO: autocopysel (clipboard copy paste library)
 
@@ -79,7 +79,9 @@ nano ~/.vnc/xstartup
 6) Edit file
 ```sh
 #!/bin/bash
-xrdb $HOME/.Xresources
+xsetroot -solid grey
+/etc/X11/Xsession
+export XKL_XMODMAP_DISABLE=1
 startxfce4 &
 ```
 
@@ -95,11 +97,6 @@ vncserver -geometry 1280x720 -depth 24
 1) Download and install PuTTY from https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html
 Putty setup: https://www.snel.com/support/install-vnc-ubuntu-16-04/ OR https://www.smarthomebeginner.com/setup-vnc-server-on-ubuntu-linux/
 2) Download and install RealVNC from https://www.realvnc.com/en/connect/download/vnc/windows/
-
-### Install apps
-
-1) VS Code
-2) Chrome
 
 ### Mobile VNC client
 
@@ -138,7 +135,7 @@ server {
 
     location /api/ {
         # Forward to this address (TODO: check trailing forward slash)
-        proxy_pass http://localhost:3000;
+        proxy_pass http://localhost:3001;
 
         # TODO: setup http2
     	proxy_http_version 1.1;
@@ -212,6 +209,11 @@ Test Node
 node --version
 ```
 
+NPM packages to work (those that require compiling code from source, for example)
+```sh
+sudo apt install build-essential
+```
+
 Notes:
 * check how to run multiple versions of Node and test on newer ones
 
@@ -227,20 +229,112 @@ Test PM2
 pm2 -v
 ```
 
+### Ecosystem File (configuration)
+
+1) Navigate to root of projects
+```sh
+pm2 init
+```
+
+2) Replace ecosystem.config.js text
+```javascript
+// Options reference: https://pm2.io/doc/en/runtime/reference/ecosystem-file/
+
+const environmentVariables = {
+  APP_HOST: '',
+  AUTHENTICATION_KEY: '37LvDSm4XvjYOh9Y',
+  CLOUDAMQP_APIKEY: '***',
+  CLOUDAMQP_URL: 'amqp://guest:guest@localhost:5672',
+  DATABASE_PASSWORD: '***',
+  DATABASE_URI: 'bolt://localhost',
+  DATABASE_USERNAME: '***',
+  NODE_ENV: 'production',
+  SENDGRID_API_KEY: '***',
+  SENDGRID_TEMPLATE_FEEDBACK: '***',
+  SENDGRID_TEMPLATE_FORGOT_PASSWORD: '***',
+  SENDGRID_TEMPLATE_INVITE: '***',
+  SENDGRID_TEMPLATE_NOTIFICATION: '***',
+  SENDGRID_TEMPLATE_PASSWORD_UPDATED: '***',
+  SENDGRID_TEMPLATE_PAYMENT_SUCCESSFUL: '***',
+  SENDGRID_TEMPLATE_RESEND_EMAIL_VERIFICATION_LINK: '***',
+  SENDGRID_TEMPLATE_SYSTEM: '***',
+  SENDGRID_TEMPLATE_WELCOME: '***',
+  STRIPE_KEY: '***',
+  VAPID_PRIVATE_KEY: '***',
+  VAPID_PUBLIC_KEY: '***',
+};
+
+module.exports = {
+  apps: [
+    {
+      name: 'dev_web',
+      script: 'dev/dist/server/app.bundle.js',
+      args: '--max_semi_space_size=2 --max_old_space_size=256',
+      instances: 2,
+      autorestart: true,
+      watch: false,
+      max_memory_restart: '512M',
+      port: 3001,
+      env: environmentVariables
+    },
+    {
+      name: 'dev_worker',
+      script: 'dev/dist/server/worker.bundle.js',
+      args: '--max_semi_space_size=2 --max_old_space_size=256',
+      instances: 1,
+      autorestart: true,
+      watch: false,
+      max_memory_restart: '512M',
+      port: 3002,
+      env: environmentVariables
+    }
+  ],
+  deploy: {
+    dev: {
+      host: 'localhost',
+      ref: 'origin/dev',
+      repo: 'https://github.com/heroku/node-js-getting-started.git',
+      path: 'var/www/nean.io/deploy/dev',
+      'post-deploy': 'npm install && npm run build && pm2 reload ecosystem.config.js'
+    },
+    staging: {
+      host: 'localhost',
+      ref: 'origin/staging',
+      repo: 'https://github.com/heroku/node-js-getting-started.git',
+      path: 'var/www/nean.io/deploy/staging',
+      'post-deploy': 'npm install && npm run build && pm2 reload ecosystem.config.js'
+    }
+  }
+};
+```
+
+### Detect github commits
+https://github.com/adnanh/webhook
+
 ### Auto start at boot
 
 1) Generate script to run
 ```sh
 pm2 startup
 ```
+
 2) Copy paste command to setup
-3) Run node apps
-```sh
-pm2 start server.js
-```
-4) Take snapshot of what processes should start on startup
+
+3) Take snapshot of what processes should start on startup
 ```sh
 pm2 save
+```
+
+4) Test
+```sh
+sudo systemctl status pm2-<USERNAME>
+```
+
+### Auto start at boot
+
+Link/connect pm2 to web interface
+```sh
+pm2 link <key> <key> MACHINE_NAME
 ```
 
 ### Setup DEV environment
@@ -253,11 +347,71 @@ Source: https://medium.com/@riyadhalnur/managing-and-deploying-nodejs-apps-with-
 
 ## Setup Neo4j
 
+1) Install Java
+```sh
+sudo apt install openjdk-8-jre
+```
+
+2) Signing Key
+```sh
+wget -O - https://debian.neo4j.org/neotechnology.gpg.key | sudo apt-key add -
+```
+
+3) Source List File
+```sh
+echo 'deb https://debian.neo4j.org/repo stable/' | sudo tee -a /etc/apt/sources.list.d/neo4j.list
+```
+
+4) Install Neo4j
+```sh
+sudo apt update
+
+sudo apt-get install neo4j=1:3.4.9
+```
+
+5) Test
+```sh
+sudo service neo4j status
+```
+
+Navigate to localhost:7474 in your browser
+
 ### Set different user
 
 ### Setup periodic backups
 
 ## Setup RabbitMQ
+
+1) Signing Key
+```sh
+wget -O - "https://github.com/rabbitmq/signing-keys/releases/download/2.0/rabbitmq-release-signing-key.asc" | sudo apt-key add -
+```
+
+2) Source List File (debian bionic main + erlang)
+```sh
+echo "deb https://dl.bintray.com/rabbitmq/debian bionic main erlang" | sudo tee /etc/apt/sources.list.d/bintray.rabbitmq.list
+```
+
+3) Install packages
+```sh
+sudo apt update
+
+sudo apt install rabbitmq-server
+```
+
+4) Test
+```sh
+sudo service rabbitmq-server status
+```
+
+5) Install management plugin
+```sh
+sudo rabbitmq-plugins enable rabbitmq_management
+```
+
+5) Test
+
+Navigate to localhost:15672 in your browser
 
 ### Set different user
 
