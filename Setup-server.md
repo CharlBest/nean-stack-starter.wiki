@@ -241,70 +241,71 @@ pm2 init
 // Options reference: https://pm2.io/doc/en/runtime/reference/ecosystem-file/
 
 const environmentVariables = {
-  APP_HOST: '',
-  AUTHENTICATION_KEY: '37LvDSm4XvjYOh9Y',
-  CLOUDAMQP_APIKEY: '***',
-  CLOUDAMQP_URL: 'amqp://guest:guest@localhost:5672',
-  DATABASE_PASSWORD: '***',
-  DATABASE_URI: 'bolt://localhost',
-  DATABASE_USERNAME: '***',
-  NODE_ENV: 'production',
-  SENDGRID_API_KEY: '***',
-  SENDGRID_TEMPLATE_FEEDBACK: '***',
-  SENDGRID_TEMPLATE_FORGOT_PASSWORD: '***',
-  SENDGRID_TEMPLATE_INVITE: '***',
-  SENDGRID_TEMPLATE_NOTIFICATION: '***',
-  SENDGRID_TEMPLATE_PASSWORD_UPDATED: '***',
-  SENDGRID_TEMPLATE_PAYMENT_SUCCESSFUL: '***',
-  SENDGRID_TEMPLATE_RESEND_EMAIL_VERIFICATION_LINK: '***',
-  SENDGRID_TEMPLATE_SYSTEM: '***',
-  SENDGRID_TEMPLATE_WELCOME: '***',
-  STRIPE_KEY: '***',
-  VAPID_PRIVATE_KEY: '***',
-  VAPID_PUBLIC_KEY: '***',
+    APP_HOST: '',
+    AUTHENTICATION_KEY: '37LvDSm4XvjYOh9Y',
+    CLOUDAMQP_URL: 'amqp://guest:guest@localhost:5672',
+    DATABASE_PASSWORD: '***',
+    DATABASE_URI: 'bolt://localhost',
+    DATABASE_USERNAME: '***',
+    NODE_ENV: 'production',
+    SENDGRID_API_KEY: '***',
+    SENDGRID_TEMPLATE_FEEDBACK: '***',
+    SENDGRID_TEMPLATE_FORGOT_PASSWORD: '***',
+    SENDGRID_TEMPLATE_INVITE: '***',
+    SENDGRID_TEMPLATE_NOTIFICATION: '***',
+    SENDGRID_TEMPLATE_PASSWORD_UPDATED: '***',
+    SENDGRID_TEMPLATE_PAYMENT_SUCCESSFUL: '***',
+    SENDGRID_TEMPLATE_RESEND_EMAIL_VERIFICATION_LINK: '***',
+    SENDGRID_TEMPLATE_SYSTEM: '***',
+    SENDGRID_TEMPLATE_WELCOME: '***',
+    STRIPE_KEY: '***',
+    VAPID_PRIVATE_KEY: '***',
+    VAPID_PUBLIC_KEY: '***',
 };
 
 module.exports = {
-  apps: [
-    {
-      name: 'dev_web',
-      script: 'dev/dist/server/app.bundle.js',
-      args: '--max_semi_space_size=2 --max_old_space_size=256',
-      instances: 2,
-      autorestart: true,
-      watch: false,
-      max_memory_restart: '512M',
-      port: 3001,
-      env: environmentVariables
-    },
-    {
-      name: 'dev_worker',
-      script: 'dev/dist/server/worker.bundle.js',
-      args: '--max_semi_space_size=2 --max_old_space_size=256',
-      instances: 1,
-      autorestart: true,
-      watch: false,
-      max_memory_restart: '512M',
-      port: 3002,
-      env: environmentVariables
+    apps: [
+        {
+            name: 'dev_web',
+            script: 'web.bundle.js',
+            cwd: 'nean-stack-starter/dist/server/web',
+            args: '--max_semi_space_size=2 --max_old_space_size=256',
+            instances: 2,
+            autorestart: true,
+            watch: false,
+            max_memory_restart: '512M',
+            port: 3000,
+            env: environmentVariables
+        },
+        {
+            name: 'dev_worker',
+            script: 'worker.bundle.js',
+            cwd: 'nean-stack-starter/dist/server/worker',
+            args: '--max_semi_space_size=2 --max_old_space_size=256',
+            instances: 1,
+            autorestart: true,
+            watch: false,
+            max_memory_restart: '512M',
+            port: 3001,
+            env: environmentVariables
+        }
+    ],
+    deploy: {
+        dev: {
+            host: 'localhost',
+            ref: 'origin/dev',
+            repo: 'https://github.com/heroku/node-js-getting-started.git',
+            path: 'var/www/nean.io/deploy/dev',
+            'post-deploy': 'npm install && npm run build && pm2 reload ecosystem.config.js'
+        },
+        staging: {
+            host: 'localhost',
+            ref: 'origin/staging',
+            repo: 'https://github.com/heroku/node-js-getting-started.git',
+            path: 'var/www/nean.io/deploy/staging',
+            'post-deploy': 'npm install && npm run build && pm2 reload ecosystem.config.js'
+        }
     }
-  ],
-  deploy: {
-    dev: {
-      host: 'localhost',
-      ref: 'origin/dev',
-      repo: 'https://github.com/heroku/node-js-getting-started.git',
-      path: 'var/www/nean.io/deploy/dev',
-      'post-deploy': 'npm install && npm run build && pm2 reload ecosystem.config.js'
-    },
-    staging: {
-      host: 'localhost',
-      ref: 'origin/staging',
-      repo: 'https://github.com/heroku/node-js-getting-started.git',
-      path: 'var/www/nean.io/deploy/staging',
-      'post-deploy': 'npm install && npm run build && pm2 reload ecosystem.config.js'
-    }
-  }
 };
 ```
 
