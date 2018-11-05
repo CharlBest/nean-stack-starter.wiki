@@ -1,3 +1,5 @@
+# Google Cloud (VM), Ubuntu server, Xfce4, VNC server, Putty SSH, Git, NGINX, Angular CLI, Node pm2, Neo4j, RabbitMQ
+
 ## Setup Ubuntu Server
 
 Source: https://www.digitalocean.com/community/tutorials/initial-server-setup-with-ubuntu-18-04
@@ -8,7 +10,15 @@ Source: https://www.digitalocean.com/community/tutorials/initial-server-setup-wi
     1) Machine type - micro (1 shared vCPU)
     2) Ubuntu 18.04 LTS Minimal - 20GB SSD
     3) Allow HTTPS traffic
-    4) Delete prevention
+    4) Advanced
+        1) Management: Enable deletion protection
+        1) Networking: Static external IP
+
+### Why Google CLoud VM:
+Heroku charges $7 per instance that doesn't go to sleep after 30 minutes. That means if I want 3 instances, 2 for load balancing and zero downtime updates and 1 for the background worker process I have to pay $21. The VM is $25 and more or less 7 instances can be run on it.
+
+### Why not use the f1-micro/.....:
+When building the client project with the Angular CLI the server freezes and a possible cause is the shared CPU because it doesn't happen with the standard machine types.
 
 ## Setup domain name
 
@@ -122,10 +132,26 @@ sudo nginx -v
 Example: https://serverfault.com/questions/898108/nginx-node-api-in-subfolder-and-static-files-on
 ```text
 server {
-    listen 80;
-    server_name nean.io www.nean.io;
+    listen 80 default_server;
+    # IPv6 addresses
+    listen [::]:80 default_server;
+
+    listen 443 default_server;
+    # IPv6 addresses
+    listen [::]:443 default_server;
+
+    ssl on;
+    ssl_certificate       /etc/nginx/ssl/nean.io.pem;
+    ssl_certificate_key   /etc/nginx/ssl/nean.io.key;
+
+    server_name nean.io www.nean.io dev.nean.io staging.nean.io;
+
+    root /var/www/nean.io/dev/dist/client;
+
+    access_log /var/log/nean.io/nginx.access.log;
+    error_log  /var/log/nean.io/nginx.error.log;
+  
     index index.html;
-    root /var/www/nean.io;
 
     # Static files (example: https://medium.com/@anasecn/how-to-serve-an-angular-app-with-node-js-api-on-a-nginx-server-ca59de51850)
     location / {
@@ -134,17 +160,17 @@ server {
     }
 
     location /api/ {
-        # Forward to this address (TODO: check trailing forward slash)
+        # Forward to this address
         proxy_pass http://localhost:3001;
 
         # TODO: setup http2
-    	proxy_http_version 1.1;
+    	  proxy_http_version 1.1;
 
         # Set host header
-    	proxy_set_header Host $host;
+    	  proxy_set_header Host $host;
 
         # List of IP addresses
-    	proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    	  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 
         # Log IP on nginx proxy server
         proxy_set_header X-Real-IP $remote_addr;
@@ -155,13 +181,14 @@ server {
         # CORS https://www.digitalocean.com/community/questions/allow-cors-origin-for-node-angular-api-on-nginx
 
 
-    	# proxy_set_header X-NginX-Proxy true;
     	proxy_set_header Upgrade $http_upgrade;
     	proxy_set_header Connection "upgrade";
+      proxy_set_header Authorization $http_authorization;
+    	# proxy_set_header X-NginX-Proxy true;
     	# proxy_max_temp_file_size 0;
     	# proxy_redirect off;
     	# proxy_read_timeout 240s;
-        # TODO: proxy_cache_bypass $http_upgrade;
+      # TODO: proxy_cache_bypass $http_upgrade;
     }
 }
 ```
@@ -375,9 +402,24 @@ sudo apt-get install neo4j=1:3.4.9
 sudo service neo4j status
 ```
 
+6) Start automatically on boot
+```sh
+sudo systemctl enable neo4j
+```
+
 Navigate to localhost:7474 in your browser
 
 ### Set different user
+
+1) Enter cypher shell
+```sh
+/usr/bin/cypher-shell -u neo4j -p neo4j
+```
+
+2) Create user and disable password set on first login
+```sh
+CALL dbms.security.createUser('nean_dev', 'nean_dev', false)
+```
 
 ### Setup periodic backups
 
@@ -416,8 +458,28 @@ Navigate to localhost:15672 in your browser
 
 ### Set different user
 
+## Install Git
+
+Source: https://www.digitalocean.com/community/tutorials/how-to-install-git-on-ubuntu-18-04
+
+1) Install
+```sh
+sudo apt install git
+```
+
+2) Set global git configuration
+```sh
+git config --global user.name "Your Name"
+
+git config --global user.email "youremail@domain.com"
+```
+
 ## Setup Reddis
 
 # Top things to check
 
 Source: https://hashnode.com/post/10-things-you-shouldnt-do-while-running-nodejs-in-production-cisab2fyu0s9oth5341faywcw
+Is this needed for nginx to work?
+```sh
+sudo chown -R www-data:www-data nean.io
+```
