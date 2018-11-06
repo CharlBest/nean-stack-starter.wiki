@@ -1,5 +1,20 @@
 # Google Cloud (VM), Ubuntu server, Xfce4, VNC server, Putty SSH, Git, NGINX, Angular CLI, Node pm2, Neo4j, RabbitMQ
 
+## PORTS:
+### nean.io
+* Node web: 3001
+* Node worker: 3002
+* Neo4j browser: 7474
+* Neo4j: 7687
+* RabbitMQ: ***
+
+### dev.nean.io
+* Node web: 3003
+* Node worker: 3004
+* Neo4j browser: 7475
+* Neo4j: 7688
+* RabbitMQ: ***
+
 ## Setup Ubuntu Server
 
 Source: https://www.digitalocean.com/community/tutorials/initial-server-setup-with-ubuntu-18-04
@@ -64,6 +79,8 @@ TODO: autocopysel (clipboard copy paste library)
 
 ### VNC server setup
 
+Source: https://www.smarthomebeginner.com/setup-vnc-server-on-ubuntu-linux/
+
 1) Start
 ```sh
 vncserver
@@ -102,11 +119,40 @@ startxfce4 &
 vncserver -geometry 1280x720 -depth 24
 ```
 
-### SSH Tunnel for VNC on Windows Client and VNC viewer
+### SSH Tunnel for VNC on Windows Client
 
-1) Download and install PuTTY from https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html
-Putty setup: https://www.snel.com/support/install-vnc-ubuntu-16-04/ OR https://www.smarthomebeginner.com/setup-vnc-server-on-ubuntu-linux/
-2) Download and install RealVNC from https://www.realvnc.com/en/connect/download/vnc/windows/
+1) Go to https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html
+
+2) Download and install PuTTY and puttygen.exe
+
+3) Open puttygen
+  * Click "Generate"
+  * Key comment = <USERNAME> eg. bob
+  * Click "Save private key" and use in PuTTY connection utility
+  * Copy public key and add to Google Compute allowed SSH keys for your instance via the web console
+
+4) Open PuTTY
+  1) Session
+    * Host Name (or IP address) = <USERNAME>@<SERVER_IP_ADDRESS> eg. bob@35.225.150.147
+    * Port = 22
+  2) Connection > SSH > Auth
+    * Private key file for authentication
+    * Click "Browse" and choose previously generated private key
+  3) Connection > SSH > Tunnels
+    * Source port = 5901
+    * Destination = localhost:5901
+    * Click "Add"
+  4) Session
+    * Saved sessions = vnc
+    * Click "Save"
+  5) Click "Open" at the bottom
+  6) Enter password for instance in console
+
+### VNC viewer
+
+1) Download and install RealVNC from https://www.realvnc.com/en/connect/download/vnc/windows/
+
+2) VNC server address = localhost:5901
 
 ### Mobile VNC client
 
@@ -116,8 +162,11 @@ Putty setup: https://www.snel.com/support/install-vnc-ubuntu-16-04/ OR https://w
 ## Setup Nginx Web Server
 
 Source: https://medium.com/@panzelva/deploying-express-js-website-to-vps-with-nginx-pm2-and-ubuntu-18-04-8c5d32593211
+
 Source: https://www.digitalocean.com/community/tutorials/how-to-install-nginx-on-ubuntu-18-04
+
 Repo: https://github.com/FranciscoKnebel/nginx-reverseproxy
+
 Source: https://www.digitalocean.com/community/questions/two-different-node-apps-with-two-different-domains-in-one-droplet
 
 1) Install
@@ -193,10 +242,25 @@ server {
 }
 ```
 Property descriptions: http://tjluis.blogspot.com/2014/04/nginx-config-file-with-comment-for.html
+
 Setup multiple apps: https://www.digitalocean.com/community/questions/setting-up-multiple-nodejs-applications-using-nginx-vitual-hosts
+
 Setup pm2: https://medium.com/today-i-learned-chai/setup-node-js-application-with-pm2-and-nginx-72840f44ea73
+
 TODO: check Web Sockets
+
 Proxy learning: https://www.digitalocean.com/community/tutorials/understanding-nginx-http-proxying-load-balancing-buffering-and-caching
+
+## Setup DNS
+
+1) Create Cloudflare account
+2) DNS section (Domain name system)
+3) Create A record (root domain) eg. nean.io
+  * Name = @
+  * IPv4 address = 35.225.150.147
+4) Create A record (sub domain) eg. dev.nean.io
+  * Name = dev
+  * IPv4 address = 35.225.150.147
 
 ## Setup Nginx with Let's Encrypt (HTTPS certificate)
 
@@ -209,6 +273,7 @@ Source: https://www.digitalocean.com/community/tutorials/how-to-set-up-nginx-wit
 ## Setup Node.js
 
 Source: https://www.digitalocean.com/community/tutorials/how-to-set-up-a-node-js-application-for-production-on-ubuntu-18-04
+
 Extra: https://medium.com/the-node-js-collection/switching-from-cluster-module-to-pm2-rabbitmq-in-node-js-d0cce5eb96f4
 
 Install NVM (Node version manager: https://github.com/creationix/nvm)
@@ -270,7 +335,7 @@ pm2 init
 const environmentVariables = {
     APP_HOST: '',
     AUTHENTICATION_KEY: '37LvDSm4XvjYOh9Y',
-    CLOUDAMQP_URL: 'amqp://guest:guest@localhost:5672',
+    AMQP_URL: 'amqp://guest:guest@localhost:5672',
     DATABASE_PASSWORD: '***',
     DATABASE_URI: 'bolt://localhost',
     DATABASE_USERNAME: '***',
@@ -423,6 +488,52 @@ CALL dbms.security.createUser('nean_dev', 'nean_dev', false)
 
 ### Setup periodic backups
 
+### Neo4j docker containers (Multiple databases/instances)
+### Source: https://neo4j.com/docs/operations-manual/current/installation/docker/
+
+1) Get the image
+```sh
+sudo docker pull neo4j
+```
+
+2) Start 1st DB
+```sh
+sudo docker run -d \
+    --publish=7474:7474 \
+    --publish=7687:7687 \
+    --volume=$HOME/neo4j/nean.io/data:/data \
+    --volume=$HOME/neo4j/nean.io/logs:/logs \
+    --env=NEO4J_dbms_memory_heap_max__size=512M \
+    --env=NEO4J_dbms_memory_pagecache_size=512M \
+    --restart=on-failure:10 \
+    neo4j:3.4
+```
+
+3) Start 2nd DB
+```sh
+sudo docker run -d \
+    --publish=7475:7474 \
+    --publish=7688:7687 \
+    --volume=$HOME/neo4j/dev.nean.io/data:/data \
+    --volume=$HOME/neo4j/dev.nean.io/logs:/logs \
+    --env=NEO4J_dbms_memory_heap_max__size=512M \
+    --env=NEO4J_dbms_memory_pagecache_size=512M \
+    --restart=on-failure:10 \
+    neo4j:3.4
+```
+
+#### Breakdown:
+* -d: detached mode: Container starts up and run in background. Console is not attached to the container's process.
+* --publish: first port is what docker exposes and second one is what it maps to in the container
+    * 7474 for Neo4j Browser
+    * 7474 for HTTP connection
+    * 7473 for HTTPS connection
+    * 7687 for Bolt connection
+* --volume: shared filesystems
+* --env: spesify environment config. 512 MB is the default for both but should be increased in prod.
+* --restart=on-failure: Restart only if the container exits with a non-zero exit status. Optionally, limit the number of restart retries the Docker daemon attempts.
+* neo4j: version
+
 ## Setup RabbitMQ
 
 1) Signing Key
@@ -479,6 +590,7 @@ git config --global user.email "youremail@domain.com"
 # Top things to check
 
 Source: https://hashnode.com/post/10-things-you-shouldnt-do-while-running-nodejs-in-production-cisab2fyu0s9oth5341faywcw
+
 Is this needed for nginx to work?
 ```sh
 sudo chown -R www-data:www-data nean.io
