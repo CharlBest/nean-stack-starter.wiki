@@ -506,6 +506,8 @@ sudo docker run -d \
     --env=NEO4J_dbms_memory_heap_max__size=512M \
     --env=NEO4J_dbms_memory_pagecache_size=512M \
     --restart=on-failure:10 \
+    --user="$(id -u):$(id -g)" \
+    --name=nean.io \
     neo4j:3.4
 ```
 
@@ -519,6 +521,8 @@ sudo docker run -d \
     --env=NEO4J_dbms_memory_heap_max__size=512M \
     --env=NEO4J_dbms_memory_pagecache_size=512M \
     --restart=on-failure:10 \
+    --user="$(id -u):$(id -g)" \
+    --name=dev.nean.io \
     neo4j:3.4
 ```
 
@@ -532,6 +536,8 @@ sudo docker run -d \
 * --volume: shared filesystems
 * --env: spesify environment config. 512 MB is the default for both but should be increased in prod.
 * --restart=on-failure: Restart only if the container exits with a non-zero exit status. Optionally, limit the number of restart retries the Docker daemon attempts.
+* Assign current user to run neo4j with. NB: make sure neo4j folder in $HOME has read/write permission by current user else "sudo chown -R <USERNAME>:<USERNAME> neo4j"
+* Unique name for the container
 * neo4j: version
 
 ## Setup RabbitMQ
