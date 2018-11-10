@@ -1,4 +1,12 @@
-# Google Cloud (VM), Ubuntu server, Xfce4, VNC server, Putty SSH, Git, NGINX, Angular CLI, Node pm2, Neo4j, RabbitMQ
+# Google Cloud (VM), Ubuntu server, Xfce4, VNC server, Putty SSH, Git, NGINX, Angular CLI, Node PM2, Docker, Neo4j, RabbitMQ
+
+## File destinations
+* NGINX: /etc/nginx/sites-avialable/
+* Node web: /var/www/<SITE_NAME>/
+* Neo4j: /home/<USERNAME>/neo4j/<SITE_ENVIRONMENT>/
+* RabbitMQ: 
+* VNC: /home/<USERNAME>/.vnc/ 
+* PM2: /home/<USERNAME>/.pm2/ 
 
 ## PORTS:
 ### nean.io
@@ -179,69 +187,105 @@ sudo nginx -v
 ```
 
 Example: https://serverfault.com/questions/898108/nginx-node-api-in-subfolder-and-static-files-on
+
+1) Create /etc/nginx/sites-available/nean.io
 ```text
 server {
     listen 80 default_server;
     # IPv6 addresses
     listen [::]:80 default_server;
 
-    listen 443 default_server;
-    # IPv6 addresses
-    listen [::]:443 default_server;
+    server_name nean.io www.nean.io;
 
-    ssl on;
-    ssl_certificate       /etc/nginx/ssl/nean.io.pem;
-    ssl_certificate_key   /etc/nginx/ssl/nean.io.key;
-
-    server_name nean.io www.nean.io dev.nean.io staging.nean.io;
-
-    root /var/www/nean.io/dev/dist/client;
+    root /var/www/nean.io/prod/dist/client;
 
     access_log /var/log/nean.io/nginx.access.log;
     error_log  /var/log/nean.io/nginx.error.log;
-  
-    index index.html;
 
-    # Static files (example: https://medium.com/@anasecn/how-to-serve-an-angular-app-with-node-js-api-on-a-nginx-server-ca59de51850)
-    location / {
-        # First attempt to serve request as file, then as directory, then fall back to displaying the index.html
-        try_files $uri $uri/ /index.html;
-    }
+    include snippets/static-files.conf;
 
     location /api/ {
-        # Forward to this address
-        proxy_pass http://localhost:3001;
-
-        # TODO: setup http2
-    	  proxy_http_version 1.1;
-
-        # Set host header
-    	  proxy_set_header Host $host;
-
-        # List of IP addresses
-    	  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-
-        # Log IP on nginx proxy server
-        proxy_set_header X-Real-IP $remote_addr;
-
-        # HTTP or HTTPS?
-        proxy_set_header X-Forwarded-Proto $scheme;
-
-        # CORS https://www.digitalocean.com/community/questions/allow-cors-origin-for-node-angular-api-on-nginx
-
-
-    	proxy_set_header Upgrade $http_upgrade;
-    	proxy_set_header Connection "upgrade";
-      proxy_set_header Authorization $http_authorization;
-    	# proxy_set_header X-NginX-Proxy true;
-    	# proxy_max_temp_file_size 0;
-    	# proxy_redirect off;
-    	# proxy_read_timeout 240s;
-      # TODO: proxy_cache_bypass $http_upgrade;
+        proxy_pass http://localhost:3010;
+        include snippets/api-params.conf;
     }
 }
 ```
-Property descriptions: http://tjluis.blogspot.com/2014/04/nginx-config-file-with-comment-for.html
+
+2) Create /etc/nginx/sites-available/dev.nean.io
+```text
+server {
+    listen 80;
+    # IPv6 addresses
+    listen [::]:80;
+
+    server_name dev.nean.io;
+
+    root /var/www/nean.io/dev/dist/client;
+
+    access_log /var/log/dev.nean.io/nginx.access.log;
+    error_log  /var/log/dev.nean.io/nginx.error.log;
+
+    include snippets/static-files.conf;
+
+    location /api/ {
+        proxy_pass http://localhost:3020;
+        include snippets/api-params.conf;
+    }
+}
+```
+
+3) Create static-files.conf
+```text
+index index.html;
+
+location / {
+    # First attempt to serve request as file, then as directory, then fall back to displaying the index.html
+    try_files $uri $uri/ /index.html;
+}
+```
+
+4) Create static-files.conf
+```text
+# TODO: setup http2
+proxy_http_version 1.1;
+
+# Set host header
+proxy_set_header Host $host;
+
+# List of IP addresses
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+# Log IP on nginx proxy server
+proxy_set_header X-Real-IP $remote_addr;
+
+# HTTP or HTTPS?
+proxy_set_header X-Forwarded-Proto $scheme;
+
+# CORS https://www.digitalocean.com/community/questions/allow-cors-origin-for-node-angular-api-on-nginx
+
+
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection "upgrade";
+proxy_set_header Authorization $http_authorization;
+# proxy_set_header X-NginX-Proxy true;
+# proxy_max_temp_file_size 0;
+# proxy_redirect off;
+# proxy_read_timeout 240s;
+# TODO: proxy_cache_bypass $http_upgrade;
+```
+
+5) Create symbolic links in /etc/nginx/sites-enabled
+```sh
+ln -s /etc/nginx/sites-available/nean.io /etc/nginx/sites-enabled/nean.io
+
+ln -s /etc/nginx/sites-available/dev.nean.io /etc/nginx/sites-enabled/dev.nean.io
+```
+# Breakdown:
+ln: make link command
+-s: symbolic link flag
+
+
+Property descriptions: http://tjluis.blogspot.com/2014/04/nginx-config-file-with-comment-for.html OR https://medium.com/@jgefroh/a-guide-to-using-nginx-for-static-websites-d96a9d034940
 
 Setup multiple apps: https://www.digitalocean.com/community/questions/setting-up-multiple-nodejs-applications-using-nginx-vitual-hosts
 
@@ -262,9 +306,13 @@ Proxy learning: https://www.digitalocean.com/community/tutorials/understanding-n
   * Name = dev
   * IPv4 address = 35.225.150.147
 
-## Setup Nginx with Let's Encrypt (HTTPS certificate)
+## Setup Nginx with Let's Encrypt SSL (HTTPS certificate)
 
 Source: https://www.digitalocean.com/community/tutorials/how-to-secure-nginx-with-let-s-encrypt-on-ubuntu-18-04
+
+server SSL: https://support.cloudflare.com/hc/en-us/articles/200170416-What-do-the-SSL-options-Off-Flexible-Full-Full-Strict-mean-
+
+disable http access to server after ssl cert
 
 ## Setup Nginx with HTTP/2
 
@@ -355,32 +403,28 @@ const environmentVariables = {
     VAPID_PUBLIC_KEY: '***',
 };
 
+function generate(environment, server, port = 0, instances = 1) {
+    return {
+        name: `${environment}_${server}`,
+        script: `${server}.bundle.js`,
+        cwd: `${environment}/dist/server/${server}`,
+        instances: instances,
+        env: { ...environmentVariables, PORT: port },
+        // Time in ms to wait before restarting a crashing app
+        restart_delay: 10000,
+        // Number of times a script is restarted when it exits in less than min_uptime
+        max_restarts: 10,
+        // Minimum uptime of the app to be considered started
+        min_uptime: 7000
+    }
+}
+
 module.exports = {
     apps: [
-        {
-            name: 'dev_web',
-            script: 'web.bundle.js',
-            cwd: 'nean-stack-starter/dist/server/web',
-            args: '--max_semi_space_size=2 --max_old_space_size=256',
-            instances: 2,
-            autorestart: true,
-            watch: false,
-            max_memory_restart: '512M',
-            port: 3000,
-            env: environmentVariables
-        },
-        {
-            name: 'dev_worker',
-            script: 'worker.bundle.js',
-            cwd: 'nean-stack-starter/dist/server/worker',
-            args: '--max_semi_space_size=2 --max_old_space_size=256',
-            instances: 1,
-            autorestart: true,
-            watch: false,
-            max_memory_restart: '512M',
-            port: 3001,
-            env: environmentVariables
-        }
+        generate('prod', 'web', 3010, 2),
+        generate('prod', 'worker'),
+        generate('dev', 'web', 3020, 2),
+        generate('dev', 'worker'),
     ],
     deploy: {
         dev: {
@@ -593,6 +637,15 @@ git config --global user.email "youremail@domain.com"
 
 ## Setup Reddis
 
+## Logs retention
+* .pm2 folder in $HOME for pm2 logs
+* web + worker logs in dist > server
+* neo4j logs
+* rabbitmq logs
+* nginx logs
+* vnc logs (.vnc/HOSTNAME:1.log)
+* docker logs (/var/lib/docker/containers/<CONTAINER_ID>/<CONTAINER_ID>-json.log)
+
 # Top things to check
 
 Source: https://hashnode.com/post/10-things-you-shouldnt-do-while-running-nodejs-in-production-cisab2fyu0s9oth5341faywcw
@@ -600,4 +653,77 @@ Source: https://hashnode.com/post/10-things-you-shouldnt-do-while-running-nodejs
 Is this needed for nginx to work?
 ```sh
 sudo chown -R www-data:www-data nean.io
+```
+
+
+## Docker
+
+## Setup (docker-compose)
+```yml
+## $ CURRENT_UID=$(id -u):$(id -g) docker-compose up -d
+## db backups: https://stackoverflow.com/questions/45166636/create-neo4j-databse-from-backup-inside-neo4j-docker
+
+version: '3'
+
+services:
+  neo4j.dev.nean.io:
+    container_name: neo4j.dev.nean.io
+    image: graphfoundation/ongdb-enterprise:3.4.9
+    ports:
+      - "7474:7474"             ## Browser
+      - "7687:7687"             ## Bolt connection
+    volumes:
+      - C:/Users/Best/Desktop/docker-compose/test/neo4j/dev.nean.io/data:/data
+      - C:/Users/Best/Desktop/docker-compose/test/neo4j/dev.nean.io/logs:/logs
+      - C:/Users/Best/Desktop/docker-compose/test/neo4j/dev.nean.io/backup:/backup
+    environment:
+      NEO4J_dbms_memory_heap_max__size: "512M"
+      NEO4J_dbms_memory_pagecache_size: "512M"
+    restart: on-failure
+
+  neo4j.nean.io:
+    container_name: neo4j.nean.io
+    image: graphfoundation/ongdb-enterprise:3.4.9
+    ports:
+      - "7475:7474"             ## Browser
+      - "7688:7687"             ## Bolt connection
+    volumes:
+      - C:/Users/Best/Desktop/docker-compose/prod/neo4j/nean.io/data:/data
+      - C:/Users/Best/Desktop/docker-compose/prod/neo4j/nean.io/logs:/logs
+      - C:/Users/Best/Desktop/docker-compose/prod/neo4j/nean.io/backup:/backup
+    environment:
+      NEO4J_dbms_memory_heap_max__size: "512M"
+      NEO4J_dbms_memory_pagecache_size: "512M"
+    restart: on-failure
+
+  rabbitmq.dev.nean.io:
+      container_name: rabbitmq.dev.nean.io
+      image: rabbitmq:3.7-management
+      hostname:  rabbitmq.dev.nean.io
+      environment:
+        - RABBITMQ_DEFAULT_USER = guest
+        - RABBITMQ_DEFAULT_PASS = guest
+      ports:
+        - "15672:15672"       ## Management Plugin
+        - "5672:5672"         ## AMQP connection
+      restart: on-failure
+
+  rabbitmq.nean.io:
+      container_name: rabbitmq.nean.io
+      image: rabbitmq:3.7-management
+      hostname:  rabbitmq.nean.io
+      environment:
+        - RABBITMQ_DEFAULT_USER = guest
+        - RABBITMQ_DEFAULT_PASS = guest
+      ports:
+        - "15673:15672"       ## Management Plugin
+        - "5673:5672"         ## AMQP connection
+      restart: on-failure
+
+```
+
+
+### Neo4j Backup
+```sh
+docker exec neo4j.nean.io bin/neo4j-admin backup --from=localhost:6362 --backup-dir=/backup --name=graph.db-backup --fallback-to-full=true --check-consistency=true --pagecache=2G
 ```
