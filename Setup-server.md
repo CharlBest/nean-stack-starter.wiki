@@ -510,9 +510,9 @@ services:
       - "7474:7474"             ## Browser
       - "7687:7687"             ## Bolt connection
     volumes:
-      - C:/Users/Best/Desktop/docker-compose/prod/neo4j/nean.io/data:/data
-      - C:/Users/Best/Desktop/docker-compose/prod/neo4j/nean.io/backup:/backup
-      ## TODO - C:/Users/Best/Desktop/docker-compose/prod/neo4j/nean.io/logs:/logs
+      - $HOME/neo4j/nean.io/data:/data
+      - $HOME/neo4j/nean.io/backup:/backup
+      ## TODO - $HOME/neo4j/nean.io/logs:/logs
     environment:
       NEO4J_dbms_memory_heap_max__size: "512M"
       NEO4J_dbms_memory_pagecache_size: "512M"
@@ -526,9 +526,9 @@ services:
       - "7475:7474"             ## Browser
       - "7688:7687"             ## Bolt connection
     volumes:
-      - C:/Users/Best/Desktop/docker-compose/test/neo4j/dev.nean.io/data:/data
-      - C:/Users/Best/Desktop/docker-compose/test/neo4j/dev.nean.io/backup:/backup
-      ## TODO - C:/Users/Best/Desktop/docker-compose/test/neo4j/dev.nean.io/logs:/logs
+      - $HOME/neo4j/dev.nean.io/data:/data
+      - $HOME/neo4j/dev.nean.io/backup:/backup
+      ## TODO - $HOME/neo4j/dev.nean.io/logs:/logs
     environment:
       NEO4J_dbms_memory_heap_max__size: "512M"
       NEO4J_dbms_memory_pagecache_size: "512M"
