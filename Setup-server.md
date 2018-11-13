@@ -358,10 +358,6 @@ pm2 -v
 const environmentVariables = {
     APP_HOST: '',
     AUTHENTICATION_KEY: '37LvDSm4XvjYOh9Y',
-    AMQP_URL: 'amqp://guest:guest@localhost:5672',
-    DATABASE_PASSWORD: '***',
-    DATABASE_URI: 'bolt://localhost',
-    DATABASE_USERNAME: '***',
     NODE_ENV: 'production',
     SENDGRID_API_KEY: '***',
     SENDGRID_TEMPLATE_FEEDBACK: '***',
@@ -378,13 +374,13 @@ const environmentVariables = {
     VAPID_PUBLIC_KEY: '***',
 };
 
-function generate(environment, server, port = 0, instances = 1) {
+function generate(environment, server, env, port = 0, instances = 1) {
     return {
         name: `${environment}_${server}`,
         script: `${server}.bundle.js`,
         cwd: `${environment}/dist/server/${server}`,
         instances: instances,
-        env: { ...environmentVariables, PORT: port },
+        env: { ...environmentVariables, PORT: port, ...env },
         // Time in ms to wait before restarting a crashing app
         restart_delay: 10000,
         // Number of times a script is restarted when it exits in less than min_uptime
@@ -396,10 +392,30 @@ function generate(environment, server, port = 0, instances = 1) {
 
 module.exports = {
     apps: [
-        generate('prod', 'web', 3010, 2),
-        generate('prod', 'worker'),
-        generate('dev', 'web', 3020, 2),
-        generate('dev', 'worker'),
+        generate('prod', 'web', {
+            AMQP_URL: 'amqp://server_web:<PASSWORD>@localhost:5672',
+            DATABASE_PASSWORD: '<PASSWORD>',
+            DATABASE_URI: 'bolt://localhost:7687',
+            DATABASE_USERNAME: 'server_web',
+        }, 3010, 2),
+        generate('prod', 'worker', {
+            AMQP_URL: 'amqp://server_worker:<PASSWORD>@localhost:5672',
+            DATABASE_PASSWORD: '<PASSWORD>',
+            DATABASE_URI: 'bolt://localhost:7687',
+            DATABASE_USERNAME: 'server_worker',
+        }),
+        generate('dev', 'web', {
+            AMQP_URL: 'amqp://server_web:<PASSWORD>@localhost:5673',
+            DATABASE_PASSWORD: '<PASSWORD>',
+            DATABASE_URI: 'bolt://localhost:7688',
+            DATABASE_USERNAME: 'server_web',
+        }, 3020, 2),
+        generate('dev', 'worker', {
+            AMQP_URL: 'amqp://server_worker:<PASSWORD>@localhost:5673',
+            DATABASE_PASSWORD: '<PASSWORD>',
+            DATABASE_URI: 'bolt://localhost:7688',
+            DATABASE_USERNAME: 'server_worker',
+        }),
     ],
     deploy: {
         dev: {
@@ -484,46 +500,45 @@ Source: https://www.digitalocean.com/community/tutorials/how-to-set-up-nginx-wit
 
 1. Create docker-compose.yml
 ```yml
-## $ CURRENT_UID=$(id -u):$(id -g) docker-compose up -d
-## db backups: https://stackoverflow.com/questions/45166636/create-neo4j-databse-from-backup-inside-neo4j-docker
-
 version: '3'
 
 services:
-  neo4j.dev.nean.io:
-    container_name: neo4j.dev.nean.io
+  neo4j.nean.io:
+    container_name: neo4j.nean.io
     image: graphfoundation/ongdb-enterprise:3.4.9
     ports:
       - "7474:7474"             ## Browser
       - "7687:7687"             ## Bolt connection
     volumes:
-      - C:/Users/Best/Desktop/docker-compose/test/neo4j/dev.nean.io/data:/data
-      - C:/Users/Best/Desktop/docker-compose/test/neo4j/dev.nean.io/logs:/logs
-      - C:/Users/Best/Desktop/docker-compose/test/neo4j/dev.nean.io/backup:/backup
+      - C:/Users/Best/Desktop/docker-compose/prod/neo4j/nean.io/data:/data
+      - C:/Users/Best/Desktop/docker-compose/prod/neo4j/nean.io/backup:/backup
+      ## TODO - C:/Users/Best/Desktop/docker-compose/prod/neo4j/nean.io/logs:/logs
     environment:
       NEO4J_dbms_memory_heap_max__size: "512M"
       NEO4J_dbms_memory_pagecache_size: "512M"
+      NEO4J_AUTH: "neo4j/<PASSWORD>"
     restart: on-failure
 
-  neo4j.nean.io:
-    container_name: neo4j.nean.io
+  neo4j.dev.nean.io:
+    container_name: neo4j.dev.nean.io
     image: graphfoundation/ongdb-enterprise:3.4.9
     ports:
       - "7475:7474"             ## Browser
       - "7688:7687"             ## Bolt connection
     volumes:
-      - C:/Users/Best/Desktop/docker-compose/prod/neo4j/nean.io/data:/data
-      - C:/Users/Best/Desktop/docker-compose/prod/neo4j/nean.io/logs:/logs
-      - C:/Users/Best/Desktop/docker-compose/prod/neo4j/nean.io/backup:/backup
+      - C:/Users/Best/Desktop/docker-compose/test/neo4j/dev.nean.io/data:/data
+      - C:/Users/Best/Desktop/docker-compose/test/neo4j/dev.nean.io/backup:/backup
+      ## TODO - C:/Users/Best/Desktop/docker-compose/test/neo4j/dev.nean.io/logs:/logs
     environment:
       NEO4J_dbms_memory_heap_max__size: "512M"
       NEO4J_dbms_memory_pagecache_size: "512M"
+      NEO4J_AUTH: "neo4j/<PASSWORD>"
     restart: on-failure
 
-  rabbitmq.dev.nean.io:
-      container_name: rabbitmq.dev.nean.io
+  rabbitmq.nean.io:
+      container_name: rabbitmq.nean.io
       image: rabbitmq:3.7-management
-      hostname:  rabbitmq.dev.nean.io
+      hostname:  rabbitmq.nean.io
       environment:
         - RABBITMQ_DEFAULT_USER = guest
         - RABBITMQ_DEFAULT_PASS = guest
@@ -532,10 +547,10 @@ services:
         - "5672:5672"         ## AMQP connection
       restart: on-failure
 
-  rabbitmq.nean.io:
-      container_name: rabbitmq.nean.io
+  rabbitmq.dev.nean.io:
+      container_name: rabbitmq.dev.nean.io
       image: rabbitmq:3.7-management
-      hostname:  rabbitmq.nean.io
+      hostname:  rabbitmq.dev.nean.io
       environment:
         - RABBITMQ_DEFAULT_USER = guest
         - RABBITMQ_DEFAULT_PASS = guest
@@ -562,14 +577,35 @@ services:
   * RabbitMQ: set username and password for user
 * restart=on-failure: Restart only if the container exits with a non-zero exit status.
 
-2. Run docker compose
+2. Add the current user to the docker group
 ```sh
-sudo docker-compose up -d
+sudo usermod -a -G docker $USER
+```
+
+3. Run docker compose
+```sh
+docker-compose up -d
 ```
 
 #### Breakdown:
 * up: Download images from docker hub and create container instances
 * -d: detached mode: Container starts up and run in background. Console is not attached to the container's process.
+
+4. Create new users
+
+    4.1 Neo4j
+    * Go to localhost:7474 in your browser
+    * Open "Database Information" sidebar > "Connected as" > "Admin" > ":server user add"
+    * Username = "server_web", Roles = "Publisher"
+    * Username = "server_worker", Roles = "Publisher"
+    * Do the same for other db instance on localhost:7475
+
+    4.2 RabbitMQ
+    * Go to localhost:15672 in your browser
+    * Open "Admin" > "Add user"
+    * Username = "server_web", Tags = None (empty)
+    * Username = "server_worker", Tags = None (empty)
+    * Do the same for other db instance on localhost:15673
 
 ### Setup periodic backups
 
@@ -577,20 +613,6 @@ TODO: Setup cron job
 
 ```sh
 docker exec neo4j.nean.io bin/neo4j-admin backup --from=localhost:6362 --backup-dir=/backup --name=graph.db-backup --fallback-to-full=true --check-consistency=true --pagecache=2G
-```
-
-### Set different user
-
-TODO: update to run in container for both Neo4j and RabbitMQ
-
-1. Enter cypher shell
-```sh
-/usr/bin/cypher-shell -u neo4j -p neo4j
-```
-
-2. Create user and disable password set on first login
-```sh
-CALL dbms.security.createUser('nean_dev', 'nean_dev', false)
 ```
 
 ## Setup Neo4j without Docker (single instance)
