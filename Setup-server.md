@@ -177,7 +177,9 @@ Buy a domain name and set the name servers to cloudflare
 
 ## Setup Nginx Web Server
 
-Source: https://medium.com/@jgefroh/a-guide-to-using-nginx-for-static-websites-d96a9d034940
+Source: https://www.digitalocean.com/community/tutorials/how-to-install-nginx-on-ubuntu-18-04
+
+Complete source: https://medium.com/@jgefroh/a-guide-to-using-nginx-for-static-websites-d96a9d034940
 
 Example: https://github.com/FranciscoKnebel/nginx-reverseproxy
 
@@ -296,6 +298,16 @@ sudo nginx -t
 7. Restart
 ```sh
 sudo service nginx restart
+```
+
+8. Set permissions
+```sh
+sudo chown -R $USER:$USER /var/www/nean.io
+
+sudo chmod -R 755 /var/www/nean.io
+
+# If the above doesn't work use this
+# sudo chown -R www-data:www-data /var/www/nean.io
 ```
 
 ## Setup Node.js
@@ -460,7 +472,6 @@ sudo systemctl status pm2-<USERNAME>
 pm2 link <key> <key> MACHINE_NAME
 ```
 
-
 ### Detect github commits
 https://github.com/adnanh/webhook
 
@@ -497,6 +508,42 @@ Note: disable http access to server after ssl cert
 Source: https://www.digitalocean.com/community/tutorials/how-to-set-up-nginx-with-http-2-support-on-ubuntu-18-04
 
 ## Setup Neo4j & RabbitMQ with Docker containers (multiple instances)
+
+### Install docker
+
+Source: https://www.digitalocean.com/community/tutorials/how-to-install-and-use-docker-on-ubuntu-18-04
+
+1) Get package
+```sh
+sudo apt update
+
+sudo apt install apt-transport-https ca-certificates curl software-properties-common
+
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo apt-key add -
+
+sudo add-apt-repository "deb [arch=amd64] https://download.docker.com/linux/ubuntu bionic stable"
+
+sudo apt update
+```
+
+2) Install
+```sh
+sudo apt install docker-ce
+```
+
+3) Test
+```sh
+sudo systemctl status docker
+```
+
+4) Executing the Docker Command Without Sudo by adding the current user to the docker group
+```sh
+sudo usermod -aG docker ${USER}
+```
+
+5) Log out and back in for changes to take effect
+
+### Docker compose
 
 1. Create docker-compose.yml
 ```yml
@@ -577,12 +624,7 @@ services:
   * RabbitMQ: set username and password for user
 * restart=on-failure: Restart only if the container exits with a non-zero exit status.
 
-2. Add the current user to the docker group
-```sh
-sudo usermod -a -G docker $USER
-```
-
-3. Run docker compose
+2. Run docker compose
 ```sh
 docker-compose up -d
 ```
@@ -591,29 +633,42 @@ docker-compose up -d
 * up: Download images from docker hub and create container instances
 * -d: detached mode: Container starts up and run in background. Console is not attached to the container's process.
 
-4. Create new users
+3. Create new users
 
-    4.1 Neo4j
+    3.1 Neo4j
     * Go to localhost:7474 in your browser
     * Open "Database Information" sidebar > "Connected as" > "Admin" > ":server user add"
     * Username = "server_web", Roles = "Publisher"
     * Username = "server_worker", Roles = "Publisher"
     * Do the same for other db instance on localhost:7475
 
-    4.2 RabbitMQ
+    3.2 RabbitMQ
     * Go to localhost:15672 in your browser
+    * Change guest user password
+    * Open "Admin" > Click on "guest" > "Update this user" > choose new password
     * Open "Admin" > "Add user"
     * Username = "server_web", Tags = None (empty)
     * Username = "server_worker", Tags = None (empty)
+    * Click on both the web and worker name a then click "Set permission" which will set the default ".* .* .*" permissions to virtual host "/"
     * Do the same for other db instance on localhost:15673
 
-### Setup periodic backups
+### Setup periodic backups via cron
 
-TODO: Setup cron job
-
+1) Create crontab for user
 ```sh
-docker exec neo4j.nean.io bin/neo4j-admin backup --from=localhost:6362 --backup-dir=/backup --name=graph.db-backup --fallback-to-full=true --check-consistency=true --pagecache=2G
+crontab -e
 ```
+
+2) Set backup commands every 1 hour
+```sh
+0 * * * * docker exec neo4j.nean.io bin/neo4j-admin backup --from=localhost:6362 --backup-dir=/backup --name=graph.db-backup --fallback-to-full=true --check-consistency=true --pagecache=2G
+```
+
+3) Save file
+
+4) Repeat for neo4j.dev.nean.io instance
+
+5) Optionally send emails after cron job. https://cloud.google.com/compute/docs/tutorials/sending-mail/using-sendgrid
 
 ## Setup Neo4j without Docker (single instance)
 
@@ -696,8 +751,6 @@ sudo rabbitmq-plugins enable rabbitmq_management
 
 Navigate to localhost:15672 in your browser
 
-### Set different user
-
 ## Setup Reddis
 
 ## Logs retention
@@ -714,8 +767,3 @@ Navigate to localhost:15672 in your browser
 # Top things to check
 
 Source: https://hashnode.com/post/10-things-you-shouldnt-do-while-running-nodejs-in-production-cisab2fyu0s9oth5341faywcw
-
-Is this needed for nginx to work?
-```sh
-sudo chown -R www-data:www-data nean.io
-```
