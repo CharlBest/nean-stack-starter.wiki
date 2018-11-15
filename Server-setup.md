@@ -197,9 +197,13 @@ sudo nginx -v
 1. Create /etc/nginx/sites-available/nean.io
 ```text
 server {
-    listen 80 default_server;
+    listen 443 http2 default_server;
     # IPv6 addresses
-    listen [::]:80 default_server;
+    listen [::]:443 http2 default_server;
+
+    ssl on;
+    ssl_certificate /etc/letsencrypt/live/nean.io/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/nean.io/privkey.pem;
 
     server_name nean.io www.nean.io;
 
@@ -220,9 +224,13 @@ server {
 2. Create /etc/nginx/sites-available/dev.nean.io
 ```text
 server {
-    listen 80;
+    listen 443 http2;
     # IPv6 addresses
-    listen [::]:80;
+    listen [::]:443 http2;
+    
+    ssl on;
+    ssl_certificate /etc/letsencrypt/live/dev.nean.io/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/dev.nean.io/privkey.pem;
 
     server_name dev.nean.io;
 
@@ -499,9 +507,24 @@ git config --global user.email "youremail@domain.com"
 
 Source: https://www.digitalocean.com/community/tutorials/how-to-secure-nginx-with-let-s-encrypt-on-ubuntu-18-04
 
-Server SSL: https://support.cloudflare.com/hc/en-us/articles/200170416-What-do-the-SSL-options-Off-Flexible-Full-Full-Strict-mean-
+1. Acquire an SSL cert
+```sh
+sudo apt-get install software-properties-common
 
-Note: disable http access to server after ssl cert
+sudo add-apt-repository ppa:certbot/certbot
+
+sudo apt-get update
+
+sudo apt-get install python-certbot-nginx
+
+sudo certbot --nginx certonly
+```
+
+2. Automatic cron job will be created to renew certificates
+
+3. Remember to set disable HTTP access to server in Google Cloud firewall settings
+
+4. Remember to set Cloudflare > Crypto > SSL to "Full (strict)" 
 
 ## Setup Nginx with HTTP/2
 
@@ -513,7 +536,7 @@ Source: https://www.digitalocean.com/community/tutorials/how-to-set-up-nginx-wit
 
 Source: https://www.digitalocean.com/community/tutorials/how-to-install-and-use-docker-on-ubuntu-18-04
 
-1) Get package
+1. Get package
 ```sh
 sudo apt update
 
@@ -526,22 +549,22 @@ sudo add-apt-repository "deb [arch=amd64] https://download.docker.com/linux/ubun
 sudo apt update
 ```
 
-2) Install
+2. Install
 ```sh
 sudo apt install docker-ce
 ```
 
-3) Test
+3. Test
 ```sh
 sudo systemctl status docker
 ```
 
-4) Executing the Docker Command Without Sudo by adding the current user to the docker group
+4. Executing the Docker Command Without Sudo by adding the current user to the docker group
 ```sh
 sudo usermod -aG docker ${USER}
 ```
 
-5) Log out and back in for changes to take effect
+5. Log out and back in for changes to take effect
 
 ### Docker compose
 
@@ -564,7 +587,7 @@ services:
       NEO4J_dbms_memory_heap_max__size: "512M"
       NEO4J_dbms_memory_pagecache_size: "512M"
       NEO4J_AUTH: "neo4j/<PASSWORD>"
-    restart: on-failure
+    restart: unless-stopped
 
   neo4j.dev.nean.io:
     container_name: neo4j.dev.nean.io
@@ -580,7 +603,7 @@ services:
       NEO4J_dbms_memory_heap_max__size: "512M"
       NEO4J_dbms_memory_pagecache_size: "512M"
       NEO4J_AUTH: "neo4j/<PASSWORD>"
-    restart: on-failure
+    restart: unless-stopped
 
   rabbitmq.nean.io:
       container_name: rabbitmq.nean.io
@@ -592,7 +615,7 @@ services:
       ports:
         - "15672:15672"       ## Management Plugin
         - "5672:5672"         ## AMQP connection
-      restart: on-failure
+      restart: unless-stopped
 
   rabbitmq.dev.nean.io:
       container_name: rabbitmq.dev.nean.io
@@ -604,7 +627,7 @@ services:
       ports:
         - "15673:15672"       ## Management Plugin
         - "5673:5672"         ## AMQP connection
-      restart: on-failure
+      restart: unless-stopped
 
 ```
 
