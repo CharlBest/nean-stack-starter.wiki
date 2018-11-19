@@ -260,7 +260,6 @@ location / {
 
 4. Create static-files.conf
 ```text
-# TODO: setup http2
 proxy_http_version 1.1;
 
 # Set host header
@@ -529,6 +528,11 @@ sudo certbot --nginx certonly
 ## Setup Nginx with HTTP/2
 
 Source: https://www.digitalocean.com/community/tutorials/how-to-set-up-nginx-with-http-2-support-on-ubuntu-18-04
+
+Add http2 in NGINX conf after port numbers
+```sh
+listen 443 http2;
+```
 
 ## Setup Neo4j & RabbitMQ with Docker containers (multiple instances)
 
