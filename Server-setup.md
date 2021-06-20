@@ -791,6 +791,20 @@ Navigate to localhost:15672 in your browser
 * vnc logs (.vnc/HOSTNAME:1.log)
 * docker logs (/var/lib/docker/containers/<CONTAINER_ID>/<CONTAINER_ID>-json.log)
 
-# Top things to check
+## Copy file to VM
+```sh
+gcloud compute scp --recurse <FROM_DIR> <USERNAME>@<VM_INSTANCE_NAME>:/var/www/nean.io/
+```
+
+#### Breakdown:
+* gcloud: Google Cloud SDK
+* compute: Google's term for their VM offering
+* scp: secure copy paste
+* --recurse: recursively copy directory and all inner file/folders
+* <FROM_DIR>: C:\Users\...
+* <USERNAME>: Linux username
+* <VM_INSTANCE_NAME>: VM instance name
+
+## Top things to check
 
 Source: https://hashnode.com/post/10-things-you-shouldnt-do-while-running-nodejs-in-production-cisab2fyu0s9oth5341faywcw
